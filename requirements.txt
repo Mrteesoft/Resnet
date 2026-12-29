@@ -1,0 +1,4 @@
+numpy
+Pillow
+scikit-learn
+# Install a matching torch >= 2.4 and torchvision for your CUDA runtime.

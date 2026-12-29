@@ -1,0 +1,23 @@
+{
+  "total": 485,
+  "counts": {
+    "train": {
+      "normal": 156,
+      "glaucoma": 93
+    },
+    "val": {
+      "glaucoma": 23,
+      "normal": 39
+    },
+    "test": {
+      "glaucoma": 56,
+      "normal": 118
+    }
+  },
+  "seed": 42,
+  "validation_count": 62,
+  "unreadable_images": [],
+  "exact_pixel_duplicates": [],
+  "unique_file_hashes": 485,
+  "limitations": "Exact pixel duplicate check only; near duplicates and patient identity overlap not independently verified. No clinical image quality assessment."
+}
