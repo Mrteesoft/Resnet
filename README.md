@@ -109,3 +109,10 @@ After the RIM-ONE DL held-out evaluation, follow the
 [ACRIMA external evaluation guide](deploy/ACRIMA.md). The same frozen models
 and validation thresholds are tested on the 705 original ACRIMA images;
 no model or threshold is adjusted on this dataset.
+
+## Explainability and sanity checks
+
+After both evaluations have completed, run the
+[Grad-CAM explainability review](deploy/GRADCAM.md) on the VPS. The pipeline
+explains selected correct and incorrect cases, fuses three maps and compares
+trained maps against randomized model copies without changing the exports.
