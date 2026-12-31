@@ -96,3 +96,9 @@ For continuous CPU training independent of Colab, follow
 [the VPS deployment guide](deploy/CPU_TRAINING.md). The separate service runs
 21 resumable CV/final-refit jobs, keeps the 174-image test set untouched, and
 exports the best final weights privately. The original GPU workflow is unchanged.
+
+## Evaluate the completed CPU ensemble
+
+Follow [the ensemble evaluation guide](deploy/EVALUATION.md). Calibrate the
+screening cutoff using only the 62 validation images, review the locked report,
+then explicitly run the one-time held-out test evaluation.
