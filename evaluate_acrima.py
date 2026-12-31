@@ -2,6 +2,7 @@
 import argparse
 import csv
 import fcntl
+import hashlib
 import json
 import os
 import tempfile
@@ -17,7 +18,12 @@ from evaluate_ensemble import EvalImages, NAMES, provenance, predictions_json
 from train import create_model
 from workflow import MODELS, MANIFEST_SHA, atomic_write, sha256, write_json
 
-SOURCE = "https://figshare.com/s/c2d31f850af14c5b5232"
+SOURCE = "https://www.kaggle.com/datasets/toaharahmanratul/acrima-dataset"
+ORIGINAL_SOURCE = "https://figshare.com/s/c2d31f850af14c5b5232"
+# Digest of sorted image manifest (filenames, labels, file-byte hashes),
+# verified from the user-provided 705-image mirror. ZIP container metadata
+# may vary without changing the actual image set.
+EXPECTED_IMAGE_SET_SHA256 = "5c78ebe614657499ca0ec6a0a47bb0464b641350fb6ef2c898510986f8a24162"
 REFERENCE = "Diaz-Pinto et al. (2019), doi:10.1186/s12938-019-0649-y"
 
 def original_lock(args):
@@ -44,7 +50,9 @@ def original_lock(args):
     if sha256(Path(args.data) / "manifest.csv") != MANIFEST_SHA:
         raise RuntimeError("Original RIM-ONE manifest changed")
     return cal, {"original_lock": lock, "rim_one_test_report_sha256": sha256(test),
-                 "source_url": SOURCE, "source_reference": REFERENCE,
+                 "source_url": SOURCE, "original_source_url": ORIGINAL_SOURCE,
+                 "source_reference": REFERENCE, "mirror_license": "unknown; verify original research-use terms",
+                 "expected_image_set_sha256": EXPECTED_IMAGE_SET_SHA256,
                  "source_archive_sha256": sha256(args.archive),
                  "expected_class_counts": EXPECTED,
                  "external_code_sha256": {
@@ -101,6 +109,12 @@ def evaluate(args, out):
     with tempfile.TemporaryDirectory(prefix="acrima-", dir=out) as directory:
         print("Checking ACRIMA labels/counts and exact file/pixel overlap...", flush=True)
         rows = stage_acrima(args.archive, directory, rim_rows)
+        image_digest = hashlib.sha256(
+            json.dumps([{k: r[k] for k in ("destination", "label", "sha256")} for r in rows],
+                       sort_keys=True, separators=(",", ":")).encode()
+        ).hexdigest()
+        if image_digest != EXPECTED_IMAGE_SET_SHA256:
+            raise RuntimeError("ACRIMA image set differs from the audited 705-image archive")
         if sha256(args.archive) != lock["source_archive_sha256"]:
             raise RuntimeError("ACRIMA archive changed during audit")
         print(f"Verified {len(rows)} images: {EXPECTED}", flush=True)
@@ -133,6 +147,7 @@ def evaluate(args, out):
                   "limitations": [
                       "External dataset evaluation only, not clinical validation.",
                       "Filenames and class counts audited; independent expert relabeling not performed.",
+                      "Kaggle mirror matches the audited user-supplied image set; identity with the original author archive and mirror license are not independently verified.",
                       "Exact duplicates checked against the locked RIM-ONE DL manifest and within ACRIMA; near duplicates and patient overlap are unverified.",
                       "Stratified image-level bootstrap assumes independent images.",
                       "No training, model selection, threshold adjustment or probability calibration on ACRIMA."]}

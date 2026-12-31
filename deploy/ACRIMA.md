@@ -1,7 +1,16 @@
 # ACRIMA external evaluation
 
-Use the **original** ACRIMA retinal image archive from the authors' source:
-https://figshare.com/s/c2d31f850af14c5b5232
+Use the audited 705-image ACRIMA mirror supplied by the project user:
+https://www.kaggle.com/datasets/toaharahmanratul/acrima-dataset
+
+Original authors' source: https://figshare.com/s/c2d31f850af14c5b5232.
+The user-supplied mirror contains the original filename convention, 705
+unique valid JPEGs, and matching class folders. Its image-set SHA-256 is
+locked; container ZIP metadata may differ. The source ZIP was 23,961,177
+bytes, SHA-256 dc714712cfecd2c3a129f9f888566ac8ea5ba855f5c003c7af5b01415b5d894b.
+The Kaggle mirror lists its license as unknown; verify authorization for
+research use under the original source terms before scoring. The mirror's
+byte-for-byte identity with the original author archive was not verified.
 
 Reference: Diaz-Pinto et al., *CNNs for automatic glaucoma assessment using
 fundus images: an extensive validation*, BioMedical Engineering OnLine (2019),
@@ -30,8 +39,8 @@ permissions and runs the existing CPU environment under the service account.
 If the archive already exists there, omit the argument.
 It verifies the previous completed RIM-ONE DL test lock, weights, code and
 unchanged validation thresholds. No model is trained or tuned on ACRIMA.
-It verifies 705 JPEGs (309 normal and 396 glaucoma), the original filename
-labels, unique IDs, and no exact byte or decoded RGB pixel matches within
+It verifies 705 JPEGs (309 normal and 396 glaucoma), the audited image-set
+digest, original filename labels, unique IDs, and no exact byte or decoded RGB pixel matches within
 ACRIMA or against the original locked RIM-ONE DL manifest. It uses the same
 224x224 RGB transform, ImageNet normalization, three networks and equal
 soft-voting as the held-out evaluation. Near duplicates, clinical quality,
