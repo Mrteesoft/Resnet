@@ -102,3 +102,10 @@ exports the best final weights privately. The original GPU workflow is unchanged
 Follow [the ensemble evaluation guide](deploy/EVALUATION.md). Calibrate the
 screening cutoff using only the 62 validation images, review the locked report,
 then explicitly run the one-time held-out test evaluation.
+
+## External ACRIMA evaluation
+
+After the RIM-ONE DL held-out evaluation, follow the
+[ACRIMA external evaluation guide](deploy/ACRIMA.md). The same frozen models
+and validation thresholds are tested on the 705 original ACRIMA images;
+no model or threshold is adjusted on this dataset.
