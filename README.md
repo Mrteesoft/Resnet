@@ -116,3 +116,7 @@ After both evaluations have completed, run the
 [Grad-CAM explainability review](deploy/GRADCAM.md) on the VPS. The pipeline
 explains selected correct and incorrect cases, fuses three maps and compares
 trained maps against randomized model copies without changing the exports.
+
+For the blank-map follow-up after visual inspection, use the
+[Grad-CAM diagnostic guide](deploy/GRADCAM_DIAGNOSTIC.md).
+This supplementary audit does not replace previous explainability results.
