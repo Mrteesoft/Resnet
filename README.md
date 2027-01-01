@@ -120,3 +120,10 @@ trained maps against randomized model copies without changing the exports.
 For the blank-map follow-up after visual inspection, use the
 [Grad-CAM diagnostic guide](deploy/GRADCAM_DIAGNOSTIC.md).
 This supplementary audit does not replace previous explainability results.
+
+## Private research prototype
+
+After the completed Grad-CAM diagnostic, follow the
+[private Streamlit deployment guide](deploy/PROTOTYPE.md). The app uses
+the frozen three-model ensemble and Grad-CAM in memory, with no clinical
+release and access via a private SSH tunnel only.
