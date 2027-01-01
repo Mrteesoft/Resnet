@@ -6,7 +6,7 @@ from pathlib import Path
 import streamlit as st
 from prototype_core import (MAX_BYTES, MODELS, MODEL_LABELS, DISCLAIMER,
                             ImageValidationError, decode_image, file_digest)
-from prototype_engine import ScreeningEngine
+from prototype_client import WorkerClient
 
 st.set_page_config(page_title="Glaucoma Screening Research",layout="wide",
                    page_icon="🔬",initial_sidebar_state="collapsed")
@@ -22,9 +22,9 @@ h2 {letter-spacing:-0.025em; font-size:1.35rem !important;}
 """,unsafe_allow_html=True)
 
 @st.cache_resource(show_spinner=False)
-def load_engine(store, threads):
-    # Model objects only. No upload or per-session result is globally cached.
-    return ScreeningEngine(store,threads)
+def load_engine(python, store, threads):
+    # Only the subprocess adapter and its lock are globally cached.
+    return WorkerClient(python, store, threads)
 
 def reset_session():
     for key in ("analysis_result","analysis_digest","current_digest","analysis_error","overlay_choice"):
@@ -37,6 +37,7 @@ def clear_analysis():
 
 store=os.environ.get("RESNET_PROTOTYPE_STORE",str(Path(__file__).parent/"model_store"))
 threads=int(os.environ.get("RESNET_PROTOTYPE_THREADS","4"))
+worker_python=os.environ.get("RESNET_PROTOTYPE_PYTHON","/opt/resnet-cpu/.venv/bin/python")
 
 st.title("Glaucoma screening")
 st.caption("Explainable ensemble • ResNet50, DenseNet121 and EfficientNet-B0")
@@ -85,8 +86,10 @@ with left:
         clear_analysis()
         try:
             with st.spinner("Analysing with the three trained networks…"):
-                engine=load_engine(store,threads)
-                result=engine.analyse(image)
+                engine=load_engine(worker_python,store,threads)
+                # Pass original bytes to the frozen inference runtime, not
+                # pixels decoded by the Streamlit-side Pillow version.
+                result=engine.analyse(upload.getvalue())
                 st.session_state["analysis_result"]=result
                 st.session_state["analysis_digest"]=digest
         except Exception as exc:

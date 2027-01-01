@@ -12,7 +12,7 @@ APP=/opt/resnet-prototype
 APPSTATE=/var/lib/resnet-prototype
 ACCOUNT=resnet-demo
 UNIT=resnet-prototype.service
-PY="$APP/.venv/bin/python"
+PY="$APP/.ui-venv/bin/python"
 exec 9>/run/lock/resnet-prototype-install.lock
 flock -n 9 || { echo "Another prototype installation is running." >&2; exit 1; }
 [[ -x "$TRAIN_PY" && -f "$EXP/gradcam_diagnostic/diagnostic_report.json" ]] || {
@@ -39,10 +39,10 @@ fi
 GROUP="$(id -gn "$ACCOUNT")"
 install -d -o root -g root -m 0755 "$APP" "$APP/tests" "$APP/.streamlit"
 install -d -o "$ACCOUNT" -g "$GROUP" -m 0700 "$APPSTATE"
-for f in prototype_app.py prototype_core.py prototype_engine.py prototype_smoke.py package_prototype.py train.py workflow.py preprocess_dataset.py gradcam.py explain_metrics.py; do
+for f in prototype_app.py prototype_core.py prototype_client.py prototype_worker.py prototype_engine.py prototype_smoke.py package_prototype.py train.py workflow.py preprocess_dataset.py gradcam.py explain_metrics.py; do
   install -o root -g root -m 0644 "$SRC/$f" "$APP/$f"
 done
-install -o root -g root -m 0644 "$SRC/tests/test_prototype_core.py" "$APP/tests/"
+install -o root -g root -m 0644 "$SRC/tests/test_prototype_core.py" "$SRC/tests/test_prototype_client.py" "$APP/tests/"
 install -o root -g root -m 0644 "$SRC/.streamlit/config.toml" "$APP/.streamlit/config.toml"
 stage="$(mktemp -d "$APP/model-store.XXXXXX")"
 trap 'rm -rf -- "$stage"' EXIT
@@ -59,28 +59,39 @@ if [[ -e "$APP/model_store" ]]; then
 else
   mv -- "$stage" "$APP/model_store"
 fi
-# Reuse the read-only locked ML runtime without reinstalling its large wheels.
-# New UI packages live in the app's own venv. Pin existing runtime versions.
+# Fresh UI-only venv. Do not reuse the failed v1 .venv with its .pth
+# import of the locked ML runtime. Pillow versions may differ across the two
+# processes; original image decoding and all ML use TRAIN_PY exclusively.
 umask 022
 if [[ ! -x "$PY" ]]; then
-  "$TRAIN_PY" -m venv "$APP/.venv"
+  "$TRAIN_PY" -m venv "$APP/.ui-venv"
 fi
-train_site="$("$TRAIN_PY" -c 'import sysconfig; print(sysconfig.get_paths()["purelib"])')"
-app_site="$("$PY" -c 'import sysconfig; print(sysconfig.get_paths()["purelib"])')"
-printf '%s\n' "$train_site" > "$app_site/resnet-trained-runtime.pth"
-"$TRAIN_PY" -m pip freeze > "$APP/training-constraints.txt"
-(cd "$APP"; "$PY" -m pip install --disable-pip-version-check --no-cache-dir -c "$APP/training-constraints.txt" 'streamlit==1.54.0')
+(cd "$APP"; "$PY" -m pip install --disable-pip-version-check --no-cache-dir 'streamlit==1.54.0'; "$PY" -m pip check)
+"$PY" -c 'import importlib.util; assert importlib.util.find_spec("torch") is None, "UI environment unexpectedly imports torch"'
 umask 077
 threads=$(( $(nproc) / 3 ))
 (( threads >= 1 )) || threads=1
 (( threads <= 4 )) || threads=4
-as_app() { runuser -u "$ACCOUNT" -- env HOME="$APPSTATE" PYTHONDONTWRITEBYTECODE=1 RESNET_PROTOTYPE_STORE="$APP/model_store" RESNET_PROTOTYPE_THREADS="$threads" OMP_NUM_THREADS="$threads" MKL_NUM_THREADS="$threads" STREAMLIT_BROWSER_GATHER_USAGE_STATS=false "$@"; }
+as_app() { runuser -u "$ACCOUNT" -- env HOME="$APPSTATE" PYTHONDONTWRITEBYTECODE=1 RESNET_PROTOTYPE_STORE="$APP/model_store" RESNET_PROTOTYPE_PYTHON="$TRAIN_PY" RESNET_PROTOTYPE_THREADS="$threads" OMP_NUM_THREADS="$threads" MKL_NUM_THREADS="$threads" STREAMLIT_BROWSER_GATHER_USAGE_STATS=false "$@"; }
 # Ensure the inference account cannot read the training dataset.
 as_app test ! -r "$STATE/prepared_dataset/manifest.csv"
 (
   cd "$APP"
-  as_app "$PY" -m unittest discover -s tests -p test_prototype_core.py -v
-  as_app "$PY" prototype_smoke.py --store "$APP/model_store" --threads "$threads"
+  as_app "$PY" -m unittest discover -s tests -p 'test_prototype_*.py' -v
+  as_app "$TRAIN_PY" prototype_smoke.py --store "$APP/model_store" --threads "$threads"
+  as_app "$PY" - <<'PIPE_TEST'
+import io
+import os
+from PIL import Image
+from prototype_client import WorkerClient
+buf = io.BytesIO()
+Image.new("RGB", (224, 224), (80, 40, 20)).save(buf, format="PNG")
+client = WorkerClient(os.environ["RESNET_PROTOTYPE_PYTHON"], os.environ["RESNET_PROTOTYPE_STORE"], int(os.environ["RESNET_PROTOTYPE_THREADS"]))
+result = client.analyse(buf.getvalue())
+assert result["preview"].size == (224, 224)
+assert abs(result["threshold"] - 0.6649337808291117) < 1e-12
+print("UI-to-frozen-runtime pipe integration passed (synthetic input only).")
+PIPE_TEST
   as_app "$PY" - <<'PYTEST'
 from streamlit.testing.v1 import AppTest
 app = AppTest.from_file("prototype_app.py", default_timeout=40).run()
@@ -104,6 +115,7 @@ Group=$GROUP
 WorkingDirectory=$APP
 Environment=HOME=$APPSTATE
 Environment=RESNET_PROTOTYPE_STORE=$APP/model_store
+Environment=RESNET_PROTOTYPE_PYTHON=$TRAIN_PY
 Environment=RESNET_PROTOTYPE_THREADS=$threads
 Environment=STREAMLIT_BROWSER_GATHER_USAGE_STATS=false
 Environment=PYTHONDONTWRITEBYTECODE=1
