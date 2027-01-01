@@ -127,3 +127,24 @@ After the completed Grad-CAM diagnostic, follow the
 [private Streamlit deployment guide](deploy/PROTOTYPE.md). The app uses
 the frozen three-model ensemble and Grad-CAM in memory, with no clinical
 release and access via a private SSH tunnel only.
+
+## Deliver the standalone research application
+
+On the completed VPS, while the private prototype service is running:
+
+```sh
+cd ~/Resnet
+git pull --ff-only
+python3 export_delivery.py
+```
+
+The exporter checks the live health endpoint and reproduces the locked scores
+for two existing research cases (implementation parity, not retraining or
+new clinical validation). It writes a privately permissioned
+`/root/glaucoma-research-prototype.zip` containing verified model exports,
+app and research source, aggregate reports, pinned dependency requirements
+and local setup instructions. No dataset images, per-image evaluation rows,
+training checkpoints, VPS credentials or environment directories are copied.
+The recipient needs x86-64 Linux (or WSL2) with Python 3.12 and first-time
+internet access for dependencies. Review research-use permissions before
+sharing the trained weights.
